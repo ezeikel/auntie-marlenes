@@ -58,7 +58,11 @@ export async function POST(request: Request) {
         typeof result.ts !== 'string'
       )
         return NextResponse.json(
-          { error: 'Worker verification failed' },
+          {
+            error: 'Worker verification failed',
+            stage: 'response',
+            workerStatus: response.status,
+          },
           { status: 502 },
         );
       return NextResponse.json({
@@ -68,7 +72,7 @@ export async function POST(request: Request) {
       });
     } catch {
       return NextResponse.json(
-        { error: 'Worker verification failed' },
+        { error: 'Worker verification failed', stage: 'request' },
         { status: 502 },
       );
     }
