@@ -47,7 +47,8 @@ export async function POST(request: Request) {
           'x-slack-verification-signature': signature,
         },
         body: raw,
-        redirect: 'error',
+        // Workers supports manual/follow only; 3xx fails the response.ok gate below.
+        redirect: 'manual',
         signal: AbortSignal.timeout(15_000),
       });
       const result = await response.json();

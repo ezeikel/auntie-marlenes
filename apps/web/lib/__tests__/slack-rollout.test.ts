@@ -107,6 +107,7 @@ it('signs exact fixed worker bytes without transmitting its secret or bearer', a
       )
       .digest('hex'),
   );
+  expect(options.redirect).toBe('manual');
   expect(JSON.stringify(options)).not.toContain('worker-secret');
   expect(options.headers.Authorization).toBeUndefined();
 });
