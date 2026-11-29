@@ -19,7 +19,7 @@ export async function sendOperationalEmail(input: SendEmailInput) {
   );
   if (!result.ok || result.suppressed.length > 0) {
     runAfterResponse(() =>
-      postToSlack('emails', `Email not delivered · ${kind}`),
+      postToSlack('alerts', `Email not delivered · ${kind}`),
     );
   } else if (!routine.has(kind) && !internal) {
     runAfterResponse(() => postToSlack('emails', `Email accepted · ${kind}`));

@@ -29,15 +29,23 @@ jobs:
           host: ${{ secrets.HETZNER_HOST }}
           username: ${{ secrets.HETZNER_USER }}
           key: ${{ secrets.HETZNER_SSH_KEY }}
+          fingerprint: SHA256:F6oCn8MfP/2SDwZuA0bS6FjPtRcCSqvnjgJM8jnM2gs
           script: |
-            set -e
+            set -euo pipefail
 
             ACTION="${{ inputs.action || 'deploy-and-restart' }}"
             cd /opt/auntie-marlenes
 
             if [[ "$ACTION" == deploy* ]]; then
               echo "Pulling latest code..."
-              git pull --ff-only origin main
+              # Shared checkout: refuse tracked edits; keep the existing Bun lockfile.
+              test -z "$(git status --porcelain --untracked-files=no)"
+              BEFORE=$(git rev-parse HEAD)
+              LOCK_BEFORE=$(sha256sum apps/worker/bun.lock)
+              HEALTH=$(curl --fail --silent http://127.0.0.1:3020/health)
+              printf '%s' "$HEALTH" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["status"] == "ok" and d["blog"]["status"] != "running", "Worker blog is busy"'
+              git fetch origin main
+              git merge --ff-only "${{ github.sha }}"
               echo "Code pulled"
 
               # Preserve the worker .env across the content-worker -> worker
@@ -49,11 +57,15 @@ jobs:
               fi
 
               echo "Installing worker dependencies..."
-              cd apps/worker
-              rm -rf node_modules
-              ~/.bun/bin/bun install
-              echo "Dependencies installed"
-              cd /opt/auntie-marlenes
+              # Source-only releases reuse the installed dependencies. Do not regenerate
+              # the host's untracked bun.lock or remove its live node_modules.
+              if git diff --quiet "$BEFORE" HEAD -- package.json pnpm-lock.yaml pnpm-workspace.yaml apps/worker/package.json; then
+                echo "Worker dependency inputs unchanged; preserving installed tree and bun.lock"
+              else
+                (cd apps/worker && ~/.bun/bin/bun install --frozen-lockfile)
+              fi
+              test "$LOCK_BEFORE" = "$(sha256sum apps/worker/bun.lock)"
+              echo "Dependencies checked; existing lockfile unchanged"
 
               # Keep the systemd unit in sync with the repo (idempotent). The
               # service NAME stays content-worker.service; only paths change.
@@ -71,10 +83,7 @@ jobs:
             sleep 3
             echo ""
             echo "=== Service Status ==="
-            systemctl status content-worker --no-pager -l || true
-            echo ""
-            echo "=== Recent Logs ==="
-            journalctl -u content-worker --no-pager -n 30 || true
+            systemctl show content-worker -p ActiveState -p NRestarts
             echo ""
             echo "=== Health Check ==="
-            curl -s http://localhost:3020/health || echo "Health check failed"
+            curl --fail --silent http://localhost:3020/health

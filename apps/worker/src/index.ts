@@ -1,4 +1,5 @@
 import { postToSlack } from './slack-alert.js';
+import { createSlackVerificationRoutes } from './slack-verification.js';
 import 'dotenv/config';
 
 // Sentry patches the runtime on init — keep this import above every other
@@ -40,6 +41,7 @@ import {
 import { animateScene as animateWithVeo } from './video-gen-veo';
 
 const app = new Hono();
+app.route('/ops/slack', createSlackVerificationRoutes());
 const blogRunState = new BlogRunState();
 
 app.use('*', logger());

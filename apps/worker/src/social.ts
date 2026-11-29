@@ -290,7 +290,8 @@ function publicAssetUrl(value: string | undefined): string | undefined {
     if (
       asset.protocol === 'https:' &&
       asset.origin === base.origin &&
-      asset.pathname.startsWith(prefix) &&
+      asset.pathname.startsWith(`${prefix}content/products/`) &&
+      /\.(?:jpg|jpeg|png|webp|mp4)$/iu.test(asset.pathname) &&
       !asset.username &&
       !asset.password &&
       !asset.search &&
@@ -349,18 +350,14 @@ async function reportPublishResults(
           label: imagePost ? 'Open image' : 'Open video',
         });
       const caption = imagePost ? content.postCaption : content.reelCaption;
-      await postToSlack(
-        'social',
-        `Published ${kind}`,
-        caption ? ['', caption] : [],
-        {
-          links,
-          image:
-            imagePost && asset
-              ? { url: asset, alt: `Image published to ${result.platform}` }
-              : undefined,
-        },
-      );
+      await postToSlack('social', `Published ${kind}`, [], {
+        links,
+        caption,
+        image:
+          imagePost && asset
+            ? { url: asset, alt: `Image published to ${result.platform}` }
+            : undefined,
+      });
     }),
   );
 }

@@ -112,7 +112,11 @@ const getConfig = async () => {
     ],
     events: {
       createUser: () => {
-        runAfterResponse(() => postToSlack('users', 'New account created'));
+        runAfterResponse(() =>
+          postToSlack('wins', 'New account created', [], undefined, {
+            gif: 'install',
+          }),
+        );
       },
     },
     callbacks: {
