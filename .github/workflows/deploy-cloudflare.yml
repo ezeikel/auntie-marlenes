@@ -42,7 +42,7 @@ jobs:
 
   request-web-build:
     if: vars.CLOUDFLARE_CUTOVER == 'true' && github.ref_name == 'main'
-    runs-on: ubuntu-slim
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-slim' }}
     needs: migrate
     outputs:
       build: ${{ steps.start.outputs.build }}
@@ -81,7 +81,7 @@ jobs:
 
   wait-web-build:
     needs: request-web-build
-    runs-on: ubuntu-slim
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-slim' }}
     timeout-minutes: 15
     outputs:
       digest: ${{ steps.wait.outputs.digest }}
