@@ -13,7 +13,7 @@ import {
   adaptShopifyProduct,
   adaptShopifyProducts,
 } from '@/lib/shopify-adapter';
-import { ProductEdge } from '@/types';
+import { shopifyProductNodesFromPayload } from '@/lib/shopify-products-payload';
 import { track } from '@/utils/analytics-server';
 
 export const getProduct = async ({
@@ -116,11 +116,7 @@ export const getProducts = async (
     },
   );
 
-  const {
-    data: { products },
-  } = await res.json();
-
-  const shopifyProducts = products.edges.map((edge: ProductEdge) => edge.node);
+  const shopifyProducts = await readStorefrontProducts(res);
 
   return adaptShopifyProducts(shopifyProducts);
 };
@@ -197,11 +193,7 @@ export const searchProducts = async ({
     },
   );
 
-  const {
-    data: { products },
-  } = await res.json();
-
-  const shopifyProducts = products.edges.map((edge: ProductEdge) => edge.node);
+  const shopifyProducts = await readStorefrontProducts(res);
   let adaptedProducts = adaptShopifyProducts(shopifyProducts);
 
   // Client-side filter for onSale if needed (compareAtPrice > price)
@@ -236,8 +228,25 @@ export const searchProducts = async ({
 
 export const getCategories = async (): Promise<string[]> => {
   const products = await getProducts();
+  if (!Array.isArray(products)) {
+    return [];
+  }
   const categories = new Set(products.map((p) => p.category));
   return Array.from(categories).filter(Boolean);
+};
+
+const readStorefrontProducts = async (res: Response) => {
+  if (!res.ok) {
+    throw new Error(
+      `Storefront products request failed with status ${res.status}`,
+    );
+  }
+
+  const payload: unknown = await res.json();
+
+  return shopifyProductNodesFromPayload(payload) as Parameters<
+    typeof adaptShopifyProducts
+  >[0];
 };
 
 export const getProductVariantId = async ({
