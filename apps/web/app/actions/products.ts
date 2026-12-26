@@ -99,30 +99,26 @@ export const getProducts = async (
       ? { cache: 'force-cache' as RequestCache, next: { revalidate: 3600 } } // Cache for 1 hour
       : { cache: 'no-store' as RequestCache }; // Dynamic for other countries
 
-  try {
-    const res = await fetch(
-      process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-      {
-        method: 'POST',
-        headers: {
-          'X-Shopify-Storefront-Access-Token': process.env
-            .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          query: print(GET_PRODUCTS_QUERY),
-          variables: { country: countryCode },
-        }),
-        ...cacheStrategy,
+  const res = await fetch(
+    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
+    {
+      method: 'POST',
+      headers: {
+        'X-Shopify-Storefront-Access-Token': process.env
+          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
+        'Content-Type': 'application/json',
       },
-    );
+      body: JSON.stringify({
+        query: print(GET_PRODUCTS_QUERY),
+        variables: { country: countryCode },
+      }),
+      ...cacheStrategy,
+    },
+  );
 
-    const shopifyProducts = await readStorefrontProducts(res);
+  const shopifyProducts = await readStorefrontProducts(res);
 
-    return adaptShopifyProducts(shopifyProducts);
-  } catch {
-    return [];
-  }
+  return adaptShopifyProducts(shopifyProducts);
 };
 
 export const searchProducts = async ({
@@ -180,30 +176,25 @@ export const searchProducts = async ({
       ? { cache: 'force-cache' as RequestCache, next: { revalidate: 3600 } } // Cache for 1 hour
       : { cache: 'no-store' as RequestCache }; // Dynamic for other countries
 
-  let adaptedProducts: Product[] = [];
-  try {
-    const res = await fetch(
-      process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-      {
-        method: 'POST',
-        headers: {
-          'X-Shopify-Storefront-Access-Token': process.env
-            .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          query: print(GET_PRODUCTS_QUERY),
-          variables,
-        }),
-        ...cacheStrategy,
+  const res = await fetch(
+    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
+    {
+      method: 'POST',
+      headers: {
+        'X-Shopify-Storefront-Access-Token': process.env
+          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
+        'Content-Type': 'application/json',
       },
-    );
+      body: JSON.stringify({
+        query: print(GET_PRODUCTS_QUERY),
+        variables,
+      }),
+      ...cacheStrategy,
+    },
+  );
 
-    const shopifyProducts = await readStorefrontProducts(res);
-    adaptedProducts = adaptShopifyProducts(shopifyProducts);
-  } catch {
-    adaptedProducts = [];
-  }
+  const shopifyProducts = await readStorefrontProducts(res);
+  let adaptedProducts = adaptShopifyProducts(shopifyProducts);
 
   // Client-side filter for onSale if needed (compareAtPrice > price)
   if (onSale) {
@@ -246,15 +237,12 @@ export const getCategories = async (): Promise<string[]> => {
 
 const readStorefrontProducts = async (res: Response) => {
   if (!res.ok) {
-    return [];
+    throw new Error(
+      `Storefront products request failed with status ${res.status}`,
+    );
   }
 
-  let payload: unknown;
-  try {
-    payload = await res.json();
-  } catch {
-    return [];
-  }
+  const payload: unknown = await res.json();
 
   return shopifyProductNodesFromPayload(payload) as Parameters<
     typeof adaptShopifyProducts

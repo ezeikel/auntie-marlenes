@@ -53,16 +53,19 @@ const completeProduct = {
   metafields: [],
 };
 
-/**
- * Next.js serves HEAD /sitemap.xml by running the same sitemap generator as GET
- * and then returning the status with an empty body.
- */
-const headSitemapXml = async (): Promise<Response> => {
-  await sitemap();
-  return new Response(null, {
-    status: 200,
-    headers: { 'Content-Type': 'application/xml' },
-  });
+const expectStaticSitemapEntries = (
+  entries: Awaited<ReturnType<typeof sitemap>>,
+) => {
+  expect(Array.isArray(entries)).toBe(true);
+  const urls = entries.map((entry) => entry.url);
+  for (const path of STATIC_PATHS) {
+    const expected = path === '/' ? SITE_URL : `${SITE_URL}${path}`;
+    expect(urls).toContain(expected);
+  }
+  for (const entry of entries) {
+    expect(entry.url).toEqual(expect.any(String));
+    expect(entry.url.length).toBeGreaterThan(0);
+  }
 };
 
 describe('sitemap product fetch guards', () => {
@@ -105,19 +108,21 @@ describe('sitemap product fetch guards', () => {
     await expect(getProducts()).resolves.toEqual([]);
   });
 
-  it('returns an empty product list when the Storefront request fails', async () => {
+  it('propagates Storefront HTTP, network, and JSON errors from getProducts', async () => {
     vi.mocked(fetch).mockRejectedValueOnce(new Error('network down'));
-    await expect(getProducts()).resolves.toEqual([]);
+    await expect(getProducts()).rejects.toThrow('network down');
 
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse({ errors: [{ message: 'unavailable' }] }, 500),
     );
-    await expect(getProducts()).resolves.toEqual([]);
+    await expect(getProducts()).rejects.toThrow(
+      'Storefront products request failed with status 500',
+    );
 
     vi.mocked(fetch).mockResolvedValueOnce(
       new Response('not-json', { status: 200 }),
     );
-    await expect(getProducts()).resolves.toEqual([]);
+    await expect(getProducts()).rejects.toThrow();
   });
 
   it.each([
@@ -140,21 +145,15 @@ describe('sitemap product fetch guards', () => {
         vi.mocked(fetch).mockRejectedValue(new Error('storefront down')),
     },
   ])(
-    'HEAD /sitemap.xml returns 200 when the product fetch is $name',
+    'sitemap() resolves with static entries when the product fetch is $name',
     async ({ mock }) => {
       mock();
 
       const entries = await sitemap();
-      const urls = entries.map((entry) => entry.url);
-      for (const path of STATIC_PATHS) {
-        const expected = path === '/' ? SITE_URL : `${SITE_URL}${path}`;
-        expect(urls).toContain(expected);
-      }
-      expect(urls.some((url) => url.includes('/product/'))).toBe(false);
-
-      const response = await headSitemapXml();
-      expect(response.status).toBe(200);
-      expect(await response.text()).toBe('');
+      expectStaticSitemapEntries(entries);
+      expect(entries.some((entry) => entry.url.includes('/product/'))).toBe(
+        false,
+      );
     },
   );
 
@@ -166,9 +165,9 @@ describe('sitemap product fetch guards', () => {
     );
 
     const entries = await sitemap();
+    expectStaticSitemapEntries(entries);
     expect(entries.map((entry) => entry.url)).toContain(
       `${SITE_URL}/product/shea-butter`,
     );
-    expect((await headSitemapXml()).status).toBe(200);
   });
 });
