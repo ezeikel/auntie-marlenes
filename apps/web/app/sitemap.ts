@@ -1,6 +1,7 @@
 import { MetadataRoute } from 'next';
-import { getCategories, getProducts } from '@/app/actions';
+import { getCategories, getProducts } from '@/app/actions/products';
 import { getAllPosts } from '@/lib/sanity-blog';
+import { asArray } from '@/lib/shopify-products-payload';
 import { SITE_URL } from '@/lib/site';
 
 /**
@@ -13,15 +14,20 @@ import { SITE_URL } from '@/lib/site';
  */
 export const revalidate = 3600;
 
+const settledValue = <T>(result: PromiseSettledResult<T>, fallback: T): T =>
+  result.status === 'fulfilled' ? result.value : fallback;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = SITE_URL;
 
-  // Get all products and categories in parallel
-  const [products, categories, blogPosts] = await Promise.all([
-    getProducts(),
-    getCategories(),
-    getAllPosts(),
-  ]);
+  // Get all products and categories in parallel. HEAD /sitemap.xml runs this
+  // same generator, so a missing Storefront payload must not throw.
+  const [productsResult, categoriesResult, blogPostsResult] =
+    await Promise.allSettled([getProducts(), getCategories(), getAllPosts()]);
+
+  const products = asArray(settledValue(productsResult, []));
+  const categories = asArray(settledValue(categoriesResult, []));
+  const blogPosts = asArray(settledValue(blogPostsResult, []));
 
   // Static pages
   const staticPages: MetadataRoute.Sitemap = [
@@ -52,28 +58,48 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   // Product pages
-  const productPages: MetadataRoute.Sitemap = products.map((product) => ({
-    url: `${baseUrl}/product/${product.handle}`,
-    lastModified: new Date(), // Use current date since products don't have timestamps
-    changeFrequency: 'weekly' as const,
-    priority: 0.9,
-  }));
+  const productPages: MetadataRoute.Sitemap = products.flatMap((product) => {
+    if (!product?.handle) return [];
+    return [
+      {
+        url: `${baseUrl}/product/${product.handle}`,
+        lastModified: new Date(), // Use current date since products don't have timestamps
+        changeFrequency: 'weekly' as const,
+        priority: 0.9,
+      },
+    ];
+  });
 
   // Category pages
-  const categoryPages: MetadataRoute.Sitemap = categories.map((category) => ({
-    url: `${baseUrl}/${category.toLowerCase().replace(/\s+/g, '-')}`,
-    lastModified: new Date(),
-    changeFrequency: 'daily' as const,
-    priority: 0.8,
-  }));
+  const categoryPages: MetadataRoute.Sitemap = categories.flatMap(
+    (category) => {
+      if (!category) return [];
+      return [
+        {
+          url: `${baseUrl}/${category.toLowerCase().replace(/\s+/g, '-')}`,
+          lastModified: new Date(),
+          changeFrequency: 'daily' as const,
+          priority: 0.8,
+        },
+      ];
+    },
+  );
 
   // Blog posts
-  const blogPages: MetadataRoute.Sitemap = blogPosts.map((post) => ({
-    url: `${baseUrl}/blog/${post.slug.current}`,
-    lastModified: new Date(post.publishedAt),
-    changeFrequency: 'monthly' as const,
-    priority: 0.6,
-  }));
+  const blogPages: MetadataRoute.Sitemap = blogPosts.flatMap((post) => {
+    const slug = post?.slug?.current;
+    if (!slug) return [];
+    return [
+      {
+        url: `${baseUrl}/blog/${slug}`,
+        lastModified: post.publishedAt
+          ? new Date(post.publishedAt)
+          : new Date(),
+        changeFrequency: 'monthly' as const,
+        priority: 0.6,
+      },
+    ];
+  });
 
   return [...staticPages, ...productPages, ...categoryPages, ...blogPages];
 }
