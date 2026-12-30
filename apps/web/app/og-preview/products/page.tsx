@@ -2,7 +2,12 @@ import Link from 'next/link';
 import { getProducts } from '@/app/actions';
 
 export default async function ProductOGPreviewPage() {
-  const products = await getProducts();
+  let products: Awaited<ReturnType<typeof getProducts>> = [];
+  try {
+    products = await getProducts();
+  } catch (error) {
+    console.error('Failed to fetch products for OG preview:', error);
+  }
   const sampleProducts = products.slice(0, 6); // Show first 6 products
 
   return (

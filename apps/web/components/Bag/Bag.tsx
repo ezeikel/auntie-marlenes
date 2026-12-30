@@ -8,25 +8,44 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Link from 'next/link';
 import { getCart, searchProducts } from '@/app/actions';
 import BagClient from '@/components/BagClient';
+import CatalogUnavailable from '@/components/CatalogUnavailable';
 import { getServerCountry } from '@/lib/server-location';
 
 const Bag = async () => {
-  const cart = await getCart();
   const country = await getServerCountry();
 
-  // Get recommended products
-  const allProducts = await searchProducts({ first: 12, countryCode: country });
+  let cart: Awaited<ReturnType<typeof getCart>> = null;
+  try {
+    cart = await getCart();
+  } catch (error) {
+    console.error('Failed to fetch bag:', error);
+    return (
+      <CatalogUnavailable
+        title="Bag unavailable"
+        message="We could not load your bag from the store just now. Please try again shortly."
+      />
+    );
+  }
 
-  // Filter out products that are already in cart
-  const cartProductIds =
-    cart?.lines.edges.map((edge: any) => edge.node.merchandise.product.id) ||
-    [];
-  const recommendedProducts = allProducts
-    .filter((p) => !cartProductIds.includes(p.id))
-    .slice(0, 6);
+  // Get recommended products. A failed catalog fetch should not hide the bag.
+  let recommendedProducts: Awaited<ReturnType<typeof searchProducts>> = [];
+  try {
+    const allProducts = await searchProducts({
+      first: 12,
+      countryCode: country,
+    });
+    const cartProductIds =
+      cart?.lines?.edges?.map((edge) => edge.node.merchandise?.product?.id) ||
+      [];
+    recommendedProducts = allProducts
+      .filter((product) => !cartProductIds.includes(product.id))
+      .slice(0, 6);
+  } catch (error) {
+    console.error('Failed to fetch bag recommendations:', error);
+  }
 
   // Calculate cart totals
-  const subtotal = cart?.cost.subtotalAmount
+  const subtotal = cart?.cost?.subtotalAmount?.amount
     ? parseFloat(cart.cost.subtotalAmount.amount)
     : 0;
 
@@ -38,7 +57,7 @@ const Bag = async () => {
   return (
     <div className="bg-warm-beige min-h-screen py-8">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        {!cart || cart.lines.edges.length === 0 ? (
+        {!cart || (cart.lines?.edges?.length ?? 0) === 0 ? (
           /* Empty Bag State */
           <div className="max-w-2xl mx-auto">
             <div className="bg-white rounded-2xl p-8 md:p-12 text-center shadow-md">

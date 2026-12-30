@@ -13,8 +13,34 @@ import {
   adaptShopifyProduct,
   adaptShopifyProducts,
 } from '@/lib/shopify-adapter';
-import { ProductEdge } from '@/types';
+import {
+  ProductNotFoundError,
+  requireStorefrontField,
+  storefrontFetch,
+} from '@/lib/shopify-storefront';
 import { track } from '@/utils/analytics-server';
+
+type ShopifyProductNode = Parameters<typeof adaptShopifyProduct>[0];
+
+type ProductsConnection = {
+  products?: {
+    edges?: Array<{ node: ShopifyProductNode }>;
+  } | null;
+};
+
+const gbCache = {
+  cache: 'force-cache' as RequestCache,
+  next: { revalidate: 3600 },
+};
+
+const cacheForCountry = (countryCode: string) =>
+  countryCode === 'GB' ? gbCache : { cache: 'no-store' as RequestCache };
+
+const mapProductEdges = (connection: ProductsConnection): Product[] => {
+  const products = requireStorefrontField(connection.products, 'products');
+  const edges = products.edges ?? [];
+  return adaptShopifyProducts(edges.map((edge) => edge.node));
+};
 
 export const getProduct = async ({
   productId,
@@ -23,28 +49,17 @@ export const getProduct = async ({
   productId: string;
   countryCode?: string;
 }): Promise<Product> => {
-  const res = await fetch(
-    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-    {
-      method: 'POST',
-      headers: {
-        'X-Shopify-Storefront-Access-Token': process.env
-          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        query: print(GET_PRODUCT_QUERY),
-        variables: { id: productId, country: countryCode },
-      }),
-      cache: 'no-store', // Don't cache - countryCode is in POST body
-    },
+  const data = await storefrontFetch<{ product: ShopifyProductNode | null }>(
+    print(GET_PRODUCT_QUERY),
+    { id: productId, country: countryCode },
+    { cache: 'no-store' },
   );
 
-  const {
-    data: { product },
-  } = await res.json();
+  if (!data.product) {
+    throw new ProductNotFoundError(`Product with id "${productId}" not found`);
+  }
 
-  return adaptShopifyProduct(product);
+  return adaptShopifyProduct(data.product);
 };
 
 export const getProductByHandle = async ({
@@ -54,75 +69,31 @@ export const getProductByHandle = async ({
   handle: string;
   countryCode?: string;
 }): Promise<Product> => {
-  // Use caching for default country (GB) to enable static generation
-  // Use no-store for non-GB countries (dynamic, user-specific)
-  const cacheStrategy =
-    countryCode === 'GB'
-      ? { cache: 'force-cache' as RequestCache, next: { revalidate: 3600 } } // Cache for 1 hour
-      : { cache: 'no-store' as RequestCache }; // Dynamic for other countries
-
-  const res = await fetch(
-    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-    {
-      method: 'POST',
-      headers: {
-        'X-Shopify-Storefront-Access-Token': process.env
-          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        query: print(GET_PRODUCT_BY_HANDLE_QUERY),
-        variables: { handle, country: countryCode },
-      }),
-      ...cacheStrategy,
-    },
+  const data = await storefrontFetch<{
+    productByHandle: ShopifyProductNode | null;
+  }>(
+    print(GET_PRODUCT_BY_HANDLE_QUERY),
+    { handle, country: countryCode },
+    cacheForCountry(countryCode),
   );
 
-  const {
-    data: { productByHandle },
-  } = await res.json();
-
-  if (!productByHandle) {
-    throw new Error(`Product with handle "${handle}" not found`);
+  if (!data.productByHandle) {
+    throw new ProductNotFoundError(`Product with handle "${handle}" not found`);
   }
 
-  return adaptShopifyProduct(productByHandle);
+  return adaptShopifyProduct(data.productByHandle);
 };
 
 export const getProducts = async (
   countryCode: string = 'GB',
 ): Promise<Product[]> => {
-  // Use caching for default country (GB) to enable static generation
-  // Use no-store for non-GB countries (dynamic, user-specific)
-  const cacheStrategy =
-    countryCode === 'GB'
-      ? { cache: 'force-cache' as RequestCache, next: { revalidate: 3600 } } // Cache for 1 hour
-      : { cache: 'no-store' as RequestCache }; // Dynamic for other countries
-
-  const res = await fetch(
-    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-    {
-      method: 'POST',
-      headers: {
-        'X-Shopify-Storefront-Access-Token': process.env
-          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        query: print(GET_PRODUCTS_QUERY),
-        variables: { country: countryCode },
-      }),
-      ...cacheStrategy,
-    },
+  const data = await storefrontFetch<ProductsConnection>(
+    print(GET_PRODUCTS_QUERY),
+    { country: countryCode },
+    cacheForCountry(countryCode),
   );
 
-  const {
-    data: { products },
-  } = await res.json();
-
-  const shopifyProducts = products.edges.map((edge: ProductEdge) => edge.node);
-
-  return adaptShopifyProducts(shopifyProducts);
+  return mapProductEdges(data);
 };
 
 export const searchProducts = async ({
@@ -173,36 +144,13 @@ export const searchProducts = async ({
     country: countryCode,
   };
 
-  // Use caching for default country (GB) to enable static generation
-  // Use no-store for non-GB countries (dynamic, user-specific)
-  const cacheStrategy =
-    countryCode === 'GB'
-      ? { cache: 'force-cache' as RequestCache, next: { revalidate: 3600 } } // Cache for 1 hour
-      : { cache: 'no-store' as RequestCache }; // Dynamic for other countries
-
-  const res = await fetch(
-    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-    {
-      method: 'POST',
-      headers: {
-        'X-Shopify-Storefront-Access-Token': process.env
-          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        query: print(GET_PRODUCTS_QUERY),
-        variables,
-      }),
-      ...cacheStrategy,
-    },
+  const data = await storefrontFetch<ProductsConnection>(
+    print(GET_PRODUCTS_QUERY),
+    variables,
+    cacheForCountry(countryCode),
   );
 
-  const {
-    data: { products },
-  } = await res.json();
-
-  const shopifyProducts = products.edges.map((edge: ProductEdge) => edge.node);
-  let adaptedProducts = adaptShopifyProducts(shopifyProducts);
+  let adaptedProducts = mapProductEdges(data);
 
   // Client-side filter for onSale if needed (compareAtPrice > price)
   if (onSale) {
@@ -247,45 +195,41 @@ export const getProductVariantId = async ({
   productId: string;
   selectedOptions?: Record<string, string>;
 }): Promise<string | null> => {
-  const res = await fetch(
-    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-    {
-      method: 'POST',
-      headers: {
-        'X-Shopify-Storefront-Access-Token': process.env
-          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        query: print(GET_PRODUCT_QUERY),
-        variables: { id: productId },
-      }),
-    },
-  );
+  const data = await storefrontFetch<{
+    product: {
+      variants?: {
+        edges?: Array<{
+          node: {
+            id: string;
+            selectedOptions?: Array<{ name: string; value: string }>;
+          };
+        }>;
+      } | null;
+    } | null;
+  }>(print(GET_PRODUCT_QUERY), { id: productId });
 
-  const {
-    data: { product },
-  } = await res.json();
+  const product = data.product;
+  const edges = product?.variants?.edges ?? [];
 
-  if (!product || !product.variants || product.variants.edges.length === 0) {
+  if (!product || edges.length === 0) {
     return null;
   }
 
   // If no options provided, return first variant
   if (!selectedOptions) {
-    return product.variants.edges[0].node.id;
+    return edges[0].node.id;
   }
 
   // Find variant matching selected options
-  const variant = product.variants.edges.find(({ node }: any) => {
+  const variant = edges.find(({ node }) => {
     if (!node.selectedOptions) return false;
 
     return node.selectedOptions.every(
-      (option: any) =>
+      (option) =>
         selectedOptions[option.name.toLowerCase()] ===
         option.value.toLowerCase(),
     );
   });
 
-  return variant?.node.id || product.variants.edges[0].node.id;
+  return variant?.node.id || edges[0].node.id;
 };

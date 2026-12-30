@@ -12,7 +12,15 @@ import ProductCard from './ProductCard';
 // Cached component that fetches featured products
 // Country becomes part of the cache key automatically
 async function CachedProductCarousel({ country }: { country: string }) {
-  const products = await getProducts(country);
+  let products: Awaited<ReturnType<typeof getProducts>> = [];
+  try {
+    products = await getProducts(country);
+  } catch (error) {
+    console.error('Failed to fetch featured products:', error);
+    return null;
+  }
+
+  if (products.length === 0) return null;
 
   return (
     <section className="py-16 sm:py-24 bg-white">

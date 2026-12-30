@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getProductByHandle } from '@/app/actions';
 import { rateLimit } from '@/lib/rate-limit';
+import {
+  isProductNotFoundError,
+  StorefrontRequestError,
+} from '@/lib/shopify-storefront';
 
 export async function GET(
   request: NextRequest,
@@ -25,10 +29,14 @@ export async function GET(
       compareAtPrice: product.compareAtPrice,
     });
   } catch (error) {
+    if (isProductNotFoundError(error)) {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+    }
+
     console.error('Failed to fetch product price:', error);
     return NextResponse.json(
       { error: 'Failed to fetch product price' },
-      { status: 500 },
+      { status: error instanceof StorefrontRequestError ? 502 : 500 },
     );
   }
 }

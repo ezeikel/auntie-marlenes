@@ -5,13 +5,19 @@ import { getServerCountry } from '@/lib/server-location';
 import ProductCard from './ProductCard';
 
 async function CachedNewArrivals({ country }: { country: string }) {
-  const products = await searchProducts({
-    query: 'tag:new-arrival',
-    sortKey: 'CREATED_AT',
-    reverse: true,
-    first: 8,
-    countryCode: country,
-  });
+  let products: Awaited<ReturnType<typeof searchProducts>> = [];
+  try {
+    products = await searchProducts({
+      query: 'tag:new-arrival',
+      sortKey: 'CREATED_AT',
+      reverse: true,
+      first: 8,
+      countryCode: country,
+    });
+  } catch (error) {
+    console.error('Failed to fetch new arrivals:', error);
+    return null;
+  }
 
   if (products.length === 0) return null;
 

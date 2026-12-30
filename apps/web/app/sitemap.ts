@@ -16,10 +16,17 @@ export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = SITE_URL;
 
-  // Get all products and categories in parallel
+  // Get all products and categories in parallel. A Storefront failure should
+  // still return the static sitemap entries instead of throwing.
   const [products, categories, blogPosts] = await Promise.all([
-    getProducts(),
-    getCategories(),
+    getProducts().catch((error) => {
+      console.error('Failed to fetch products for sitemap:', error);
+      return [];
+    }),
+    getCategories().catch((error) => {
+      console.error('Failed to fetch categories for sitemap:', error);
+      return [];
+    }),
     getAllPosts(),
   ]);
 

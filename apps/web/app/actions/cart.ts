@@ -14,7 +14,42 @@ import {
   CREATE_CART_MUTATION,
   GET_CART_QUERY,
 } from '@/lib/graphql/queries';
+import {
+  requireStorefrontField,
+  storefrontFetch,
+} from '@/lib/shopify-storefront';
 import { track } from '@/utils/analytics-server';
+
+type CartUserError = {
+  field?: string[] | null;
+  message?: string;
+};
+
+type CartPayload = {
+  id: string;
+  checkoutUrl?: string;
+  buyerIdentity?: {
+    email?: string | null;
+    countryCode?: string | null;
+  } | null;
+  lines?: {
+    edges?: Array<{
+      node: {
+        id?: string;
+        quantity?: number;
+        merchandise?: {
+          id?: string;
+          product?: { title?: string; id?: string };
+          price?: { amount?: string; currencyCode?: string };
+        };
+      };
+    }>;
+  };
+  cost?: {
+    subtotalAmount?: { amount?: string; currencyCode?: string };
+    totalAmount?: { amount?: string; currencyCode?: string };
+  };
+};
 
 export const getCartId = async () => {
   const cookieStore = await cookies();
@@ -33,26 +68,13 @@ export const getCart = async ({
     return null;
   }
 
-  const res = await fetch(
-    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-    {
-      method: 'POST',
-      headers: {
-        'X-Shopify-Storefront-Access-Token': process.env
-          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        query: print(GET_CART_QUERY),
-        variables: { id: cartId },
-      }),
-      next: { tags: ['cart'] },
-    },
+  const data = await storefrontFetch<{ cart: CartPayload | null }>(
+    print(GET_CART_QUERY),
+    { id: cartId },
+    { next: { tags: ['cart'] } },
   );
 
-  const { data: { cart } = { cart: null } } = await res.json();
-
-  return cart;
+  return data.cart ?? null;
 };
 
 export const createCart = async ({
@@ -66,7 +88,10 @@ export const createCart = async ({
   const session = await auth();
 
   // Build cart input with buyer identity if user is logged in
-  const cartInput: any = {
+  const cartInput: {
+    lines: Array<{ merchandiseId: string; quantity: number }>;
+    buyerIdentity?: { email: string; countryCode: string };
+  } = {
     lines: [{ merchandiseId: productVariantId, quantity: 1 }],
   };
 
@@ -77,31 +102,14 @@ export const createCart = async ({
     };
   }
 
-  const res = await fetch(
-    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-    {
-      method: 'POST',
-      headers: {
-        'X-Shopify-Storefront-Access-Token': process.env
-          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        query: print(CREATE_CART_MUTATION),
-        variables: {
-          input: cartInput,
-        },
-      }),
-    },
+  const data = await storefrontFetch<{
+    cartCreate: { cart: CartPayload | null } | null;
+  }>(print(CREATE_CART_MUTATION), { input: cartInput });
+
+  const cart = requireStorefrontField(
+    requireStorefrontField(data.cartCreate, 'cartCreate').cart,
+    'cart',
   );
-
-  const result = await res.json();
-
-  const {
-    data: {
-      cartCreate: { cart },
-    },
-  } = result;
 
   // TODO: only set for session
   // set cart id in cookie
@@ -134,7 +142,7 @@ export const createCart = async ({
         product_variant_id: productVariantId,
         source: 'web',
         product_name: merchandise.product?.title,
-        product_price: parseFloat(merchandise.price?.amount) || undefined,
+        product_price: parseFloat(merchandise.price?.amount || '') || undefined,
         currency: merchandise.price?.currencyCode,
       });
     }
@@ -152,42 +160,32 @@ export const updateCartBuyerIdentity = async ({
   email: string;
   countryCode?: string;
 }) => {
-  const res = await fetch(
-    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-    {
-      method: 'POST',
-      headers: {
-        'X-Shopify-Storefront-Access-Token': process.env
-          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        query: print(CART_BUYER_IDENTITY_UPDATE_MUTATION),
-        variables: {
-          cartId,
-          buyerIdentity: {
-            email,
-            countryCode,
-          },
-        },
-      }),
+  const data = await storefrontFetch<{
+    cartBuyerIdentityUpdate: {
+      cart: CartPayload | null;
+      userErrors?: CartUserError[];
+    } | null;
+  }>(print(CART_BUYER_IDENTITY_UPDATE_MUTATION), {
+    cartId,
+    buyerIdentity: {
+      email,
+      countryCode,
     },
+  });
+
+  const payload = requireStorefrontField(
+    data.cartBuyerIdentityUpdate,
+    'cartBuyerIdentityUpdate',
   );
 
-  const {
-    data: {
-      cartBuyerIdentityUpdate: { cart, userErrors },
-    },
-  } = await res.json();
-
-  if (userErrors && userErrors.length > 0) {
-    console.error('Failed to update buyer identity:', userErrors);
+  if (payload.userErrors && payload.userErrors.length > 0) {
+    console.error('Failed to update buyer identity:', payload.userErrors);
     throw new Error('Failed to update buyer identity');
   }
 
   revalidateTag('cart', 'max');
 
-  return cart;
+  return payload.cart;
 };
 
 /**
@@ -205,42 +203,32 @@ export const updateCartCountryCode = async (countryCode: string) => {
   const session = await auth();
   const email = session?.user?.email;
 
-  const res = await fetch(
-    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-    {
-      method: 'POST',
-      headers: {
-        'X-Shopify-Storefront-Access-Token': process.env
-          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        query: print(CART_BUYER_IDENTITY_UPDATE_MUTATION),
-        variables: {
-          cartId,
-          buyerIdentity: {
-            email: email || undefined,
-            countryCode,
-          },
-        },
-      }),
+  const data = await storefrontFetch<{
+    cartBuyerIdentityUpdate: {
+      cart: CartPayload | null;
+      userErrors?: CartUserError[];
+    } | null;
+  }>(print(CART_BUYER_IDENTITY_UPDATE_MUTATION), {
+    cartId,
+    buyerIdentity: {
+      email: email || undefined,
+      countryCode,
     },
+  });
+
+  const payload = requireStorefrontField(
+    data.cartBuyerIdentityUpdate,
+    'cartBuyerIdentityUpdate',
   );
 
-  const {
-    data: {
-      cartBuyerIdentityUpdate: { cart, userErrors },
-    },
-  } = await res.json();
-
-  if (userErrors && userErrors.length > 0) {
-    console.error('Failed to update cart country code:', userErrors);
+  if (payload.userErrors && payload.userErrors.length > 0) {
+    console.error('Failed to update cart country code:', payload.userErrors);
     throw new Error('Failed to update cart country code');
   }
 
   revalidateTag('cart', 'max');
 
-  return cart;
+  return payload.cart;
 };
 
 export const addProductsToCart = async ({
@@ -250,36 +238,26 @@ export const addProductsToCart = async ({
   cartId: string;
   productVariantId: string;
 }) => {
-  const res = await fetch(
-    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-    {
-      method: 'POST',
-      headers: {
-        'X-Shopify-Storefront-Access-Token': process.env
-          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        query: print(ADD_PRODUCTS_TO_CART_MUTATION),
-        variables: {
-          cartId,
-          lines: [{ merchandiseId: productVariantId, quantity: 1 }],
-        },
-      }),
-    },
-  );
+  const data = await storefrontFetch<{
+    cartLinesAdd: {
+      cart: CartPayload | null;
+      userErrors?: CartUserError[];
+    } | null;
+  }>(print(ADD_PRODUCTS_TO_CART_MUTATION), {
+    cartId,
+    lines: [{ merchandiseId: productVariantId, quantity: 1 }],
+  });
 
-  const {
-    data: {
-      cartLinesAdd: { cart: updatedCart, userErrors },
-    },
-  } = await res.json();
+  const payload = requireStorefrontField(data.cartLinesAdd, 'cartLinesAdd');
+  const userErrors = payload.userErrors ?? [];
 
   if (userErrors.length > 0) {
     // Handle any errors
     console.error(userErrors);
     throw new Error('Failed to add product to cart');
   }
+
+  const updatedCart = requireStorefrontField(payload.cart, 'cart');
 
   // If user is logged in, ensure buyer identity is set on the cart
   const session = await auth();
@@ -300,7 +278,7 @@ export const addProductsToCart = async ({
   after(async () => {
     // Find the line item that was just added
     const addedLine = updatedCart.lines?.edges?.find(
-      (edge: any) => edge.node.merchandise?.id === productVariantId,
+      (edge) => edge.node.merchandise?.id === productVariantId,
     )?.node;
     const merchandise = addedLine?.merchandise;
 
@@ -310,7 +288,7 @@ export const addProductsToCart = async ({
       source: 'web',
       product_name: merchandise?.product?.title,
       product_price: merchandise
-        ? parseFloat(merchandise.price?.amount) || undefined
+        ? parseFloat(merchandise.price?.amount || '') || undefined
         : undefined,
       currency: merchandise?.price?.currencyCode,
     });
@@ -326,37 +304,19 @@ export const removeProductFromCart = async ({
   cartId: string;
   lineIds: string[];
 }) => {
-  const res = await fetch(
-    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-    {
-      method: 'POST',
-      headers: {
-        'X-Shopify-Storefront-Access-Token': process.env
-          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        query: print(CART_LINE_REMOVE_MUTATION),
-        variables: { cartId, lineIds },
-      }),
-    },
-  );
+  const data = await storefrontFetch<{
+    cartLinesRemove: {
+      cart: CartPayload | null;
+      userErrors?: CartUserError[];
+    } | null;
+  }>(print(CART_LINE_REMOVE_MUTATION), { cartId, lineIds });
 
-  const responseData = await res.json();
-
-  if (!responseData.data?.cartLinesRemove) {
-    console.error(
-      '[removeProductFromCart] Invalid response structure:',
-      responseData,
-    );
+  if (!data.cartLinesRemove) {
+    console.error('[removeProductFromCart] Invalid response structure:', data);
     throw new Error('Invalid response from Shopify API');
   }
 
-  const {
-    data: {
-      cartLinesRemove: { cart: updatedCart, userErrors },
-    },
-  } = responseData;
+  const { cart: updatedCart, userErrors } = data.cartLinesRemove;
 
   if (userErrors && userErrors.length > 0) {
     // handle any errors
@@ -390,37 +350,26 @@ export const updateCartLineQuantity = async ({
   lineId: string;
   quantity: number;
 }) => {
-  const res = await fetch(
-    process.env.SHOPIFY_STOREFRONT_API_ENDPOINT as string,
-    {
-      method: 'POST',
-      headers: {
-        'X-Shopify-Storefront-Access-Token': process.env
-          .SHOPIFY_STOREFRONT_ACCESS_TOKEN as string,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        query: print(CART_LINES_UPDATE_MUTATION),
-        variables: {
-          cartId,
-          lines: [{ id: lineId, quantity }],
-        },
-      }),
-    },
+  const data = await storefrontFetch<{
+    cartLinesUpdate: {
+      cart: CartPayload | null;
+      userErrors?: CartUserError[];
+    } | null;
+  }>(print(CART_LINES_UPDATE_MUTATION), {
+    cartId,
+    lines: [{ id: lineId, quantity }],
+  });
+
+  const payload = requireStorefrontField(
+    data.cartLinesUpdate,
+    'cartLinesUpdate',
   );
 
-  const {
-    data: {
-      cartLinesUpdate: { cart: updatedCart, userErrors },
-    },
-  } = await res.json();
-
-  if (userErrors && userErrors.length > 0) {
-    console.error('Failed to update quantity:', userErrors);
+  if (payload.userErrors && payload.userErrors.length > 0) {
+    console.error('Failed to update quantity:', payload.userErrors);
     throw new Error('Failed to update cart line quantity');
   }
 
-  // update cache - immediate invalidation (no profile for instant expiration)
   revalidateTag('cart', 'max');
 
   // Track cart quantity updated event (non-blocking)
@@ -433,5 +382,5 @@ export const updateCartLineQuantity = async ({
     });
   });
 
-  return updatedCart;
+  return payload.cart;
 };

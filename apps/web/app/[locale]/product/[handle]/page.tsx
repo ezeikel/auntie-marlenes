@@ -9,12 +9,14 @@ import {
   getProducts,
   searchProducts,
 } from '@/app/actions';
+import CatalogUnavailable from '@/components/CatalogUnavailable';
 import DynamicProductPrice from '@/components/DynamicProductPrice';
 import ProductDetail from '@/components/ProductDetail';
 import { locales } from '@/i18n/config';
 import { formatCurrency } from '@/lib/currency';
 import { generateProductMetadata } from '@/lib/metadata';
 import { generateBreadcrumbSchema, generateProductSchema } from '@/lib/schema';
+import { isProductNotFoundError } from '@/lib/shopify-storefront';
 import { SITE_URL } from '@/lib/site';
 
 // Default country for static pre-rendering
@@ -72,11 +74,21 @@ export async function generateMetadata({
       compareAtPrice: product.compareAtPrice,
       inStock: product.inStock,
     });
-  } catch {
-    // Fallback metadata if product not found
+  } catch (error) {
+    if (isProductNotFoundError(error)) {
+      return {
+        title: 'Product Not Found',
+        description: 'The requested product could not be found.',
+      };
+    }
+
+    console.error(
+      `Failed to generate metadata for product "${handle}":`,
+      error,
+    );
     return {
-      title: 'Product Not Found',
-      description: 'The requested product could not be found.',
+      title: 'Product Unavailable',
+      description: 'This product could not be loaded right now.',
     };
   }
 }
@@ -107,8 +119,17 @@ const ProductPage = async ({ params }: ProductPageProps) => {
       countryCode: DEFAULT_COUNTRY,
     });
   } catch (error) {
+    if (isProductNotFoundError(error)) {
+      notFound();
+    }
+
     console.error(`Failed to fetch product with handle "${handle}":`, error);
-    notFound();
+    return (
+      <CatalogUnavailable
+        title="Product unavailable"
+        message="We could not load this product from the store just now. Please try again shortly."
+      />
+    );
   }
 
   // Shopify's HTML is already sanitized, so we can use it directly
