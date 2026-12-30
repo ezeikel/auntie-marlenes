@@ -1,4 +1,5 @@
 import { after } from 'next/server';
+import CatalogUnavailable from '@/components/CatalogUnavailable';
 import DynamicProductListing from '@/components/DynamicProductListing';
 import { TRACKING_EVENTS } from '@/constants/events';
 import { cachedShopProducts as searchProducts } from '@/lib/cached-products';
@@ -54,13 +55,19 @@ async function CachedProductList({
   }
 
   // Fetch all products from Shopify with user's country for pricing
-  const products = await searchProducts({
-    sortKey,
-    reverse,
-    first: 250, // Shopify max per request — no pagination needed at current scale
-    countryCode: country,
-    userId, // Pass userId for analytics tracking
-  });
+  let products: Awaited<ReturnType<typeof searchProducts>> = [];
+  try {
+    products = await searchProducts({
+      sortKey,
+      reverse,
+      first: 250, // Shopify max per request — no pagination needed at current scale
+      countryCode: country,
+      userId, // Pass userId for analytics tracking
+    });
+  } catch (error) {
+    console.error('Failed to fetch shop products:', error);
+    return <CatalogUnavailable variant="shop" />;
+  }
 
   return (
     <DynamicProductListing

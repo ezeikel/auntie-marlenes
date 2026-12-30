@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { searchProducts } from '@/app/actions';
+import CatalogUnavailable from '@/components/CatalogUnavailable';
 import DynamicProductListing from '@/components/DynamicProductListing';
 import { TRACKING_EVENTS } from '@/constants/events';
 import { getServerCountry } from '@/lib/server-location';
@@ -55,13 +56,19 @@ const Search = async ({ searchParams }: SearchProps) => {
   }
 
   // Search products from Shopify with user's country for pricing
-  const products = await searchProducts({
-    query,
-    sortKey,
-    reverse,
-    first: 250,
-    countryCode: country,
-  });
+  let products: Awaited<ReturnType<typeof searchProducts>> = [];
+  try {
+    products = await searchProducts({
+      query,
+      sortKey,
+      reverse,
+      first: 250,
+      countryCode: country,
+    });
+  } catch (error) {
+    console.error('Failed to search products:', error);
+    return <CatalogUnavailable variant="search" />;
+  }
 
   // Track search results (server-side)
   await track(TRACKING_EVENTS.SEARCH_RESULTS_LOADED, {

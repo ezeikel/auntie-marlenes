@@ -5,8 +5,8 @@
 export const SHOPIFY_CONFIG = {
   storeDomain: 'afro-hair-and-beauty.myshopify.com',
   storefrontApiEndpoint:
-    'https://afro-hair-and-beauty.myshopify.com/api/2023-07/graphql.json',
-  apiVersion: '2023-07',
+    'https://afro-hair-and-beauty.myshopify.com/api/2026-10/graphql.json',
+  apiVersion: '2026-10',
 } as const;
 
 /**

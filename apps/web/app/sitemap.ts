@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { getCategories, getProducts } from '@/app/actions';
+import { categorySlugFromProductType } from '@/lib/categories';
 import { getAllPosts } from '@/lib/sanity-blog';
 import { SITE_URL } from '@/lib/site';
 
@@ -16,7 +17,7 @@ export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = SITE_URL;
 
-  // Get all products and categories in parallel
+  // Let Storefront failures throw so a failed revalidation keeps the last good sitemap.
   const [products, categories, blogPosts] = await Promise.all([
     getProducts(),
     getCategories(),
@@ -60,12 +61,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   // Category pages
-  const categoryPages: MetadataRoute.Sitemap = categories.map((category) => ({
-    url: `${baseUrl}/${category.toLowerCase().replace(/\s+/g, '-')}`,
-    lastModified: new Date(),
-    changeFrequency: 'daily' as const,
-    priority: 0.8,
-  }));
+  const categoryPages: MetadataRoute.Sitemap = categories.flatMap(
+    (category) => {
+      const slug = categorySlugFromProductType(category);
+      if (!slug) return [];
+
+      return [
+        {
+          url: `${baseUrl}/${slug}`,
+          lastModified: new Date(),
+          changeFrequency: 'daily' as const,
+          priority: 0.8,
+        },
+      ];
+    },
+  );
 
   // Blog posts
   const blogPages: MetadataRoute.Sitemap = blogPosts.map((post) => ({

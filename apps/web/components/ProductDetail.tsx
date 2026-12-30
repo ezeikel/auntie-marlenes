@@ -32,6 +32,7 @@ import {
 import { TRACKING_EVENTS } from '@/constants/events';
 import { useLocation } from '@/contexts/LocationContext';
 import { useSaved } from '@/contexts/saved';
+import { categoryHrefFromProductType } from '@/lib/categories';
 import type { Product } from '@/lib/constants';
 import { formatCurrency } from '@/lib/currency';
 import { getShippingZone } from '@/lib/location';
@@ -169,12 +170,7 @@ const ProductDetail = ({
             </Link>
             <span className="mx-2">/</span>
             <Link
-              href={`/${
-                product.category
-                  ?.toLowerCase()
-                  .replace(/\s+&\s+/g, '-')
-                  .replace(/\s+/g, '-') || 'shop'
-              }`}
+              href={categoryHrefFromProductType(product.category)}
               className="hover:text-cocoa"
             >
               {product.category || 'Shop'}
@@ -457,7 +453,7 @@ const ProductDetail = ({
                     Free returns on qualifying orders
                   </p>
                   <Link
-                    href="/returns"
+                    href="/delivery-returns"
                     className="text-sm text-gray-600 underline hover:no-underline"
                   >
                     View our Delivery & Returns Policy

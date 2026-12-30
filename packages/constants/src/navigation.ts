@@ -6,7 +6,7 @@ export const NAV_LINKS = [
   { name: 'Home', href: '/' },
   { name: 'Shop', href: '/shop' },
   { name: 'Hair Care', href: '/hair-care' },
-  { name: 'Skincare', href: '/skincare' },
+  { name: 'Skincare', href: '/skin-care' },
   { name: 'Wigs & Extensions', href: '/wigs-extensions' },
   { name: 'Kids', href: '/kids' },
   { name: "Men's", href: '/mens' },
@@ -22,9 +22,9 @@ export const CATEGORIES = [
     image: '/images/categories/hair-care.jpg',
   },
   {
-    id: 'skincare',
+    id: 'skin-care',
     name: 'Skincare',
-    handle: 'skincare',
+    handle: 'skin-care',
     image: '/images/categories/skincare.jpg',
   },
   {

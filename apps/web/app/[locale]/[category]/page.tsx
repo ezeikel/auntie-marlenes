@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
 import Products from '@/components/Products/Products';
+import { isKnownCategory } from '@/lib/categories';
 import { generateCategoryMetadata } from '@/lib/metadata';
 import { generateBreadcrumbSchema } from '@/lib/schema';
 import { SITE_URL } from '@/lib/site';
@@ -42,6 +44,10 @@ export async function generateMetadata({
 }: CategoryPageProps): Promise<Metadata> {
   const { category, locale } = await params;
   setRequestLocale(locale);
+
+  if (!isKnownCategory(category)) {
+    notFound();
+  }
 
   // Convert slug to readable name (e.g., "braiding-hair" -> "Braiding Hair")
   const categoryName = category
@@ -93,6 +99,10 @@ export default async function CategoryPage({
 }: CategoryPageProps) {
   const { locale, category } = await params;
   setRequestLocale(locale);
+
+  if (!isKnownCategory(category)) {
+    notFound();
+  }
 
   return (
     <>

@@ -131,5 +131,23 @@
       "priceHighLow": "Price: High to Low",
       "bestSelling": "Best Selling"
     }
+  },
+  "catalogUnavailable": {
+    "title": "Products are unavailable",
+    "message": "We could not load products from the store just now. Please try again shortly.",
+    "retry": "Try again",
+    "shop": "Shop All Products",
+    "home": "Back to Homepage",
+    "productTitle": "Product unavailable",
+    "productMessage": "We could not load this product from the store just now. Please try again shortly.",
+    "bagTitle": "Bag unavailable",
+    "bagMessage": "We could not load your bag from the store just now. Please try again shortly.",
+    "searchTitle": "Search unavailable",
+    "searchMessage": "We could not load search results from the store just now. Please try again shortly.",
+    "shopTitle": "Shop unavailable",
+    "saleTitle": "Sale unavailable",
+    "saleMessage": "We could not load sale products from the store just now. Please try again shortly.",
+    "categoryTitle": "{category} is unavailable",
+    "categoryMessage": "We could not load this collection from the store just now. Please try again shortly."
   }
 }

@@ -21,22 +21,35 @@ async function CachedBundleDeals({
   userId?: string | null;
 }) {
   // Get products on sale (with compareAtPrice)
-  const saleProducts = await searchProducts({
-    onSale: true,
-    first: 6,
-    countryCode: country,
-    userId, // Pass userId for analytics tracking
-  });
+  let saleProducts: Awaited<ReturnType<typeof searchProducts>> = [];
+  try {
+    saleProducts = await searchProducts({
+      onSale: true,
+      first: 6,
+      countryCode: country,
+      userId, // Pass userId for analytics tracking
+    });
+  } catch (error) {
+    console.error('Failed to fetch bundle deals:', error);
+    return null;
+  }
 
   // If no sale products, get first 6 products
-  const bundleProducts =
-    saleProducts.length > 0
-      ? saleProducts
-      : await searchProducts({
-          first: 6,
-          countryCode: country,
-          userId, // Pass userId for analytics tracking
-        });
+  let bundleProducts = saleProducts;
+  if (bundleProducts.length === 0) {
+    try {
+      bundleProducts = await searchProducts({
+        first: 6,
+        countryCode: country,
+        userId, // Pass userId for analytics tracking
+      });
+    } catch (error) {
+      console.error('Failed to fetch fallback bundle products:', error);
+      return null;
+    }
+  }
+
+  if (bundleProducts.length === 0) return null;
 
   return (
     <section className="py-16 sm:py-24 bg-white">

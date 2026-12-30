@@ -131,5 +131,23 @@
       "priceHighLow": "Preis absteigend",
       "bestSelling": "Bestseller"
     }
+  },
+  "catalogUnavailable": {
+    "title": "Produkte sind nicht verfügbar",
+    "message": "Die Produkte konnten gerade nicht geladen werden. Bitte versuchen Sie es in Kürze erneut.",
+    "retry": "Erneut versuchen",
+    "shop": "Alle Produkte ansehen",
+    "home": "Zur Startseite",
+    "productTitle": "Produkt nicht verfügbar",
+    "productMessage": "Dieses Produkt konnte gerade nicht geladen werden. Bitte versuchen Sie es in Kürze erneut.",
+    "bagTitle": "Warenkorb nicht verfügbar",
+    "bagMessage": "Ihr Warenkorb konnte gerade nicht geladen werden. Bitte versuchen Sie es in Kürze erneut.",
+    "searchTitle": "Suche nicht verfügbar",
+    "searchMessage": "Die Suchergebnisse konnten gerade nicht geladen werden. Bitte versuchen Sie es in Kürze erneut.",
+    "shopTitle": "Shop nicht verfügbar",
+    "saleTitle": "Angebote nicht verfügbar",
+    "saleMessage": "Die Angebote konnten gerade nicht geladen werden. Bitte versuchen Sie es in Kürze erneut.",
+    "categoryTitle": "{category} ist nicht verfügbar",
+    "categoryMessage": "Diese Kollektion konnte gerade nicht geladen werden. Bitte versuchen Sie es in Kürze erneut."
   }
 }

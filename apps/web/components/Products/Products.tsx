@@ -1,3 +1,4 @@
+import CatalogUnavailable from '@/components/CatalogUnavailable';
 import DynamicProductListing from '@/components/DynamicProductListing';
 import EmptyCategory from '@/components/EmptyCategory';
 import { cachedCategoryProducts as searchProducts } from '@/lib/cached-products';
@@ -60,14 +61,22 @@ async function CachedCategoryProducts({
   }
 
   // Fetch products filtered by category with user's country for pricing
-  const products = await searchProducts({
-    productType: categoryName,
-    sortKey,
-    reverse,
-    first: 250,
-    countryCode: country,
-    userId, // Pass userId for analytics tracking
-  });
+  let products: Awaited<ReturnType<typeof searchProducts>> = [];
+  try {
+    products = await searchProducts({
+      productType: categoryName,
+      sortKey,
+      reverse,
+      first: 250,
+      countryCode: country,
+      userId, // Pass userId for analytics tracking
+    });
+  } catch (error) {
+    console.error(`Failed to fetch ${categoryName} products:`, error);
+    return (
+      <CatalogUnavailable variant="category" categoryName={categoryName} />
+    );
+  }
 
   return (
     <div className="bg-white min-h-screen">

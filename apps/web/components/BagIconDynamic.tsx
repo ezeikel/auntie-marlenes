@@ -26,15 +26,15 @@ export default function BagIconDynamic() {
       const cart = await getCart();
 
       const bagCount =
-        cart?.lines.edges.reduce(
+        cart?.lines?.edges?.reduce(
           (acc: number, lineItem: any) => acc + lineItem.node.quantity,
           0,
         ) || 0;
 
-      const subtotal = cart?.cost.subtotalAmount
+      const subtotal = cart?.cost?.subtotalAmount?.amount
         ? parseFloat(cart.cost.subtotalAmount.amount)
         : 0;
-      const lines = cart?.lines.edges.map((edge: any) => edge.node) || [];
+      const lines = cart?.lines?.edges?.map((edge: any) => edge.node) || [];
       const checkoutUrl = cart?.checkoutUrl;
 
       setCartData({

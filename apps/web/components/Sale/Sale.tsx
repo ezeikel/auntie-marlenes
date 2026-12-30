@@ -1,4 +1,5 @@
 import { after } from 'next/server';
+import CatalogUnavailable from '@/components/CatalogUnavailable';
 import DynamicProductListing from '@/components/DynamicProductListing';
 import { TRACKING_EVENTS } from '@/constants/events';
 import { cachedSaleProducts as searchProducts } from '@/lib/cached-products';
@@ -48,14 +49,20 @@ async function CachedSaleProducts({
   }
 
   // Fetch products on sale (compareAtPrice > price) with user's country for pricing
-  const products = await searchProducts({
-    sortKey,
-    reverse,
-    first: 250,
-    onSale: true, // Filter for products with compareAtPrice
-    countryCode: country,
-    userId, // Pass userId for analytics tracking
-  });
+  let products: Awaited<ReturnType<typeof searchProducts>> = [];
+  try {
+    products = await searchProducts({
+      sortKey,
+      reverse,
+      first: 250,
+      onSale: true, // Filter for products with compareAtPrice
+      countryCode: country,
+      userId, // Pass userId for analytics tracking
+    });
+  } catch (error) {
+    console.error('Failed to fetch sale products:', error);
+    return <CatalogUnavailable variant="sale" />;
+  }
 
   return (
     <div className="bg-white min-h-screen">

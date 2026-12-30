@@ -131,5 +131,23 @@
       "priceHighLow": "Prijs hoog naar laag",
       "bestSelling": "Bestverkocht"
     }
+  },
+  "catalogUnavailable": {
+    "title": "Producten zijn niet beschikbaar",
+    "message": "We konden de producten nu niet laden. Probeer het zo opnieuw.",
+    "retry": "Opnieuw proberen",
+    "shop": "Alle producten bekijken",
+    "home": "Terug naar home",
+    "productTitle": "Product niet beschikbaar",
+    "productMessage": "We konden dit product nu niet laden. Probeer het zo opnieuw.",
+    "bagTitle": "Tas niet beschikbaar",
+    "bagMessage": "We konden je tas nu niet laden. Probeer het zo opnieuw.",
+    "searchTitle": "Zoeken niet beschikbaar",
+    "searchMessage": "We konden de zoekresultaten nu niet laden. Probeer het zo opnieuw.",
+    "shopTitle": "Winkel niet beschikbaar",
+    "saleTitle": "Sale niet beschikbaar",
+    "saleMessage": "We konden de saleproducten nu niet laden. Probeer het zo opnieuw.",
+    "categoryTitle": "{category} is niet beschikbaar",
+    "categoryMessage": "We konden deze collectie nu niet laden. Probeer het zo opnieuw."
   }
 }

@@ -23,8 +23,8 @@ export default async function Image({
   let product;
   try {
     product = await getProductByHandle({ handle });
-  } catch {
-    // Fallback to default if product not found
+  } catch (error) {
+    console.error(`Failed to fetch product for OG image "${handle}":`, error);
     return new ImageResponse(
       <div
         style={{
