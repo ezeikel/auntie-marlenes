@@ -67,12 +67,7 @@ const Search = async ({ searchParams }: SearchProps) => {
     });
   } catch (error) {
     console.error('Failed to search products:', error);
-    return (
-      <CatalogUnavailable
-        title="Search unavailable"
-        message="We could not load search results from the store just now. Please try again shortly."
-      />
-    );
+    return <CatalogUnavailable variant="search" />;
   }
 
   // Track search results (server-side)

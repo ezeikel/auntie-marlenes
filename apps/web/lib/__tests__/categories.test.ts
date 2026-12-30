@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isKnownCategory } from '../categories';
+import {
+  categoryHrefFromProductType,
+  categorySlugFromProductType,
+  isKnownCategory,
+} from '../categories';
 
 describe('isKnownCategory', () => {
   it('accepts store category slugs', () => {
@@ -12,5 +16,15 @@ describe('isKnownCategory', () => {
     expect(isKnownCategory('this-is-not-a-category')).toBe(false);
     expect(isKnownCategory('wp-admin')).toBe(false);
     expect(isKnownCategory('manifest.json')).toBe(false);
+  });
+
+  it('maps Shopify product types onto canonical category slugs', () => {
+    expect(categorySlugFromProductType("Men's")).toBe('mens');
+    expect(categorySlugFromProductType('Wigs & Extensions')).toBe(
+      'wigs-extensions',
+    );
+    expect(categorySlugFromProductType('Skincare')).toBe('skin-care');
+    expect(categoryHrefFromProductType('Hair Care')).toBe('/hair-care');
+    expect(categoryHrefFromProductType('Unknown Type')).toBe('/shop');
   });
 });

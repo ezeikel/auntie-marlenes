@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { getCart, searchProducts } from '@/app/actions';
 import BagClient from '@/components/BagClient';
 import CatalogUnavailable from '@/components/CatalogUnavailable';
+import { pickBagRecommendations } from '@/lib/bag-recommendations';
 import { getServerCountry } from '@/lib/server-location';
 
 const Bag = async () => {
@@ -19,12 +20,7 @@ const Bag = async () => {
     cart = await getCart();
   } catch (error) {
     console.error('Failed to fetch bag:', error);
-    return (
-      <CatalogUnavailable
-        title="Bag unavailable"
-        message="We could not load your bag from the store just now. Please try again shortly."
-      />
-    );
+    return <CatalogUnavailable variant="bag" />;
   }
 
   // Get recommended products. A failed catalog fetch should not hide the bag.
@@ -34,12 +30,10 @@ const Bag = async () => {
       first: 12,
       countryCode: country,
     });
-    const cartProductIds =
-      cart?.lines?.edges?.map((edge) => edge.node.merchandise?.product?.id) ||
-      [];
-    recommendedProducts = allProducts
-      .filter((product) => !cartProductIds.includes(product.id))
-      .slice(0, 6);
+    recommendedProducts = pickBagRecommendations({
+      products: allProducts,
+      cartLines: cart?.lines?.edges,
+    });
   } catch (error) {
     console.error('Failed to fetch bag recommendations:', error);
   }

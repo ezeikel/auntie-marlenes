@@ -131,5 +131,23 @@
       "priceHighLow": "Precio: mayor a menor",
       "bestSelling": "Más vendidos"
     }
+  },
+  "catalogUnavailable": {
+    "title": "Los productos no están disponibles",
+    "message": "No pudimos cargar los productos en este momento. Inténtalo de nuevo en breve.",
+    "retry": "Intentar de nuevo",
+    "shop": "Ver todos los productos",
+    "home": "Volver al inicio",
+    "productTitle": "Producto no disponible",
+    "productMessage": "No pudimos cargar este producto en este momento. Inténtalo de nuevo en breve.",
+    "bagTitle": "Bolsa no disponible",
+    "bagMessage": "No pudimos cargar tu bolsa en este momento. Inténtalo de nuevo en breve.",
+    "searchTitle": "Búsqueda no disponible",
+    "searchMessage": "No pudimos cargar los resultados en este momento. Inténtalo de nuevo en breve.",
+    "shopTitle": "Tienda no disponible",
+    "saleTitle": "Ofertas no disponibles",
+    "saleMessage": "No pudimos cargar las ofertas en este momento. Inténtalo de nuevo en breve.",
+    "categoryTitle": "{category} no está disponible",
+    "categoryMessage": "No pudimos cargar esta colección en este momento. Inténtalo de nuevo en breve."
   }
 }

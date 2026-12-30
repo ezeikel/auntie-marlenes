@@ -13,6 +13,7 @@ import CatalogUnavailable from '@/components/CatalogUnavailable';
 import DynamicProductPrice from '@/components/DynamicProductPrice';
 import ProductDetail from '@/components/ProductDetail';
 import { locales } from '@/i18n/config';
+import { categoryHrefFromProductType } from '@/lib/categories';
 import { formatCurrency } from '@/lib/currency';
 import { generateProductMetadata } from '@/lib/metadata';
 import { generateBreadcrumbSchema, generateProductSchema } from '@/lib/schema';
@@ -124,12 +125,7 @@ const ProductPage = async ({ params }: ProductPageProps) => {
     }
 
     console.error(`Failed to fetch product with handle "${handle}":`, error);
-    return (
-      <CatalogUnavailable
-        title="Product unavailable"
-        message="We could not load this product from the store just now. Please try again shortly."
-      />
-    );
+    return <CatalogUnavailable variant="product" />;
   }
 
   // Shopify's HTML is already sanitized, so we can use it directly
@@ -175,7 +171,7 @@ const ProductPage = async ({ params }: ProductPageProps) => {
     },
     {
       name: product.category || 'Products',
-      url: `${SITE_URL}/${product.category?.toLowerCase().replace(/\s+/g, '-') || 'shop'}`,
+      url: `${SITE_URL}${categoryHrefFromProductType(product.category)}`,
     },
     {
       name: product.name,

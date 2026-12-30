@@ -74,10 +74,7 @@ async function CachedCategoryProducts({
   } catch (error) {
     console.error(`Failed to fetch ${categoryName} products:`, error);
     return (
-      <CatalogUnavailable
-        title={`${categoryName} is unavailable`}
-        message="We could not load this collection from the store just now. Please try again shortly."
-      />
+      <CatalogUnavailable variant="category" categoryName={categoryName} />
     );
   }
 

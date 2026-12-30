@@ -61,12 +61,7 @@ async function CachedSaleProducts({
     });
   } catch (error) {
     console.error('Failed to fetch sale products:', error);
-    return (
-      <CatalogUnavailable
-        title="Sale unavailable"
-        message="We could not load sale products from the store just now. Please try again shortly."
-      />
-    );
+    return <CatalogUnavailable variant="sale" />;
   }
 
   return (

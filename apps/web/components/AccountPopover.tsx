@@ -40,13 +40,13 @@ const AccountPopover = ({
     {
       icon: faRotateLeft,
       label: 'My Returns',
-      href: '/returns',
+      href: '/delivery-returns',
       badge: false,
     },
     {
       icon: faCircleInfo,
       label: 'Returns Information',
-      href: '/returns-info',
+      href: '/delivery-returns',
       badge: false,
     },
     {
@@ -67,7 +67,7 @@ const AccountPopover = ({
     {
       icon: faCircleInfo,
       label: 'Returns Information',
-      href: '/returns-info',
+      href: '/delivery-returns',
       badge: false,
     },
   ];

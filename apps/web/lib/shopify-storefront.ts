@@ -1,3 +1,5 @@
+import { logger } from '@/lib/logger';
+
 type StorefrontGraphQLError = {
   message?: string;
 };
@@ -36,6 +38,11 @@ type StorefrontFetchOptions = {
   };
 };
 
+const reportStorefrontFailure = (error: StorefrontRequestError): never => {
+  logger.error(error.message, error);
+  throw error;
+};
+
 const readErrorMessage = (payload: unknown): string | undefined => {
   if (!payload || typeof payload !== 'object' || !('errors' in payload)) {
     return undefined;
@@ -57,8 +64,8 @@ export const requireStorefrontField = <T>(
   field: string,
 ): T => {
   if (value == null) {
-    throw new StorefrontRequestError(
-      `Shopify Storefront API returned no ${field}`,
+    return reportStorefrontFailure(
+      new StorefrontRequestError(`Shopify Storefront API returned no ${field}`),
     );
   }
 
@@ -74,8 +81,8 @@ export const storefrontFetch = async <T>(
   const token = process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN;
 
   if (!endpoint || !token) {
-    throw new StorefrontRequestError(
-      'Shopify Storefront API is not configured',
+    return reportStorefrontFailure(
+      new StorefrontRequestError('Shopify Storefront API is not configured'),
     );
   }
 
@@ -93,37 +100,45 @@ export const storefrontFetch = async <T>(
   try {
     payload = await response.json();
   } catch {
-    throw new StorefrontRequestError(
-      `Shopify Storefront API returned a non-JSON response (${response.status})`,
-      response.status,
+    return reportStorefrontFailure(
+      new StorefrontRequestError(
+        `Shopify Storefront API returned a non-JSON response (${response.status})`,
+        response.status,
+      ),
     );
   }
 
   if (!response.ok) {
     const detail = readErrorMessage(payload);
-    throw new StorefrontRequestError(
-      detail
-        ? `Shopify Storefront API request failed (${response.status}): ${detail}`
-        : `Shopify Storefront API request failed (${response.status})`,
-      response.status,
+    return reportStorefrontFailure(
+      new StorefrontRequestError(
+        detail
+          ? `Shopify Storefront API request failed (${response.status}): ${detail}`
+          : `Shopify Storefront API request failed (${response.status})`,
+        response.status,
+      ),
     );
   }
 
   if (!payload || typeof payload !== 'object' || !('data' in payload)) {
-    throw new StorefrontRequestError(
-      'Shopify Storefront API returned no data',
-      response.status,
+    return reportStorefrontFailure(
+      new StorefrontRequestError(
+        'Shopify Storefront API returned no data',
+        response.status,
+      ),
     );
   }
 
   const data = (payload as StorefrontPayload<T>).data;
   if (data == null) {
     const detail = readErrorMessage(payload);
-    throw new StorefrontRequestError(
-      detail
-        ? `Shopify Storefront API returned no data: ${detail}`
-        : 'Shopify Storefront API returned no data',
-      response.status,
+    return reportStorefrontFailure(
+      new StorefrontRequestError(
+        detail
+          ? `Shopify Storefront API returned no data: ${detail}`
+          : 'Shopify Storefront API returned no data',
+        response.status,
+      ),
     );
   }
 

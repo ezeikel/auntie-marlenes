@@ -1,7 +1,7 @@
 # Copy to .dev.vars (gitignored). Runtime-only values belong here.
 # Copy the read-only Shopify/Sanity public settings from .env.local.
 SHOPIFY_STORE_DOMAIN="your-store.myshopify.com"
-SHOPIFY_STOREFRONT_API_ENDPOINT="https://your-store.myshopify.com/api/2026-01/graphql.json"
+SHOPIFY_STOREFRONT_API_ENDPOINT="https://your-store.myshopify.com/api/2026-10/graphql.json"
 SHOPIFY_STOREFRONT_ACCESS_TOKEN=""
 SHOPIFY_WEBHOOK_SECRET=""
 NEXT_PUBLIC_SANITY_PROJECT_ID="zm0a7rrv"

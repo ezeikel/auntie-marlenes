@@ -131,5 +131,23 @@
       "priceHighLow": "Prix décroissant",
       "bestSelling": "Meilleures ventes"
     }
+  },
+  "catalogUnavailable": {
+    "title": "Les produits sont indisponibles",
+    "message": "Nous n'avons pas pu charger les produits pour le moment. Veuillez réessayer bientôt.",
+    "retry": "Réessayer",
+    "shop": "Voir tous les produits",
+    "home": "Retour à l'accueil",
+    "productTitle": "Produit indisponible",
+    "productMessage": "Nous n'avons pas pu charger ce produit pour le moment. Veuillez réessayer bientôt.",
+    "bagTitle": "Panier indisponible",
+    "bagMessage": "Nous n'avons pas pu charger votre panier pour le moment. Veuillez réessayer bientôt.",
+    "searchTitle": "Recherche indisponible",
+    "searchMessage": "Nous n'avons pas pu charger les résultats pour le moment. Veuillez réessayer bientôt.",
+    "shopTitle": "Boutique indisponible",
+    "saleTitle": "Promotions indisponibles",
+    "saleMessage": "Nous n'avons pas pu charger les promotions pour le moment. Veuillez réessayer bientôt.",
+    "categoryTitle": "{category} est indisponible",
+    "categoryMessage": "Nous n'avons pas pu charger cette collection pour le moment. Veuillez réessayer bientôt."
   }
 }

@@ -66,12 +66,7 @@ async function CachedProductList({
     });
   } catch (error) {
     console.error('Failed to fetch shop products:', error);
-    return (
-      <CatalogUnavailable
-        title="Shop unavailable"
-        message="We could not load products from the store just now. Please try again shortly."
-      />
-    );
+    return <CatalogUnavailable variant="shop" />;
   }
 
   return (
